@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Ecommerce COMICS - Harvey Sanabria</title>
+  <meta name="description" content="Tienda online de cómics con carrito, filtro y pago PayPal sandbox. Desarrollado por Harvey Sanabria."/>
+  <style>
+    :root{
+      --bg:#f9f7ff;
+      --panel:#ffffff;
+      --card:#faf6ff;
+      --text:#2e014d;
+      --muted:#6d5a85;
+      --accent:#8e4cff;
+      --ok:#6a0dad;
+      --warn:#dc3545;
+      --info:#3b28cc;
+      --border:#d8c6ff;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:20px;text-align:center}
+    header{background:var(--panel);padding:18px;border-radius:14px;margin-bottom:20px;box-shadow:0 2px 6px #d8c6ff}
+    h1{color:var(--accent);margin:0 0 10px}
+    p{color:var(--muted);margin:4px 0 0}
+    .filtros{margin-top:12px}
+    select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+    #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:20px}
+    .producto{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;box-shadow:0 2px 6px #e2d9ff}
+    .producto img{width:100%;height:260px;object-fit:cover;border-radius:8px;background:#f4efff}
+    .button{background:var(--ok);border:none;color:#fff;padding:10px;border-radius:8px;cursor:pointer;font-weight:600}
+    .carrito{background:var(--panel);padding:18px;border-radius:12px;margin-top:30px;text-align:left;box-shadow:0 2px 6px #e2d9ff}
+    #lista-carrito{list-style:none;padding:0;margin:10px 0 0}
+    #lista-carrito li{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+    .qty{display:flex;align-items:center;gap:6px}
+    .qty button{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:bold}
+    .remove{background:var(--warn);color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer}
+    .totales p{margin:6px 0}.totales .total{font-size:18px;font-weight:bold;color:var(--accent)}
+    .acciones{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+    .vaciar{background:var(--warn);color:#fff;border:none;padding:10px 12px;border-radius:8px;cursor:pointer}
+    .finalizar{background:var(--info);color:#fff;border:none;padding:10px 12px;border-radius:8px;cursor:pointer}
+    .pago{margin-top:16px;background:var(--card);padding:12px;border-radius:10px}
+    .hint{background:#f1eaff;border:1px dashed var(--border);padding:10px;border-radius:8px;color:var(--muted);margin-top:16px}
+  </style>
+</head>
+<body>
+  <header role="banner">
+    <h1>🍽 Ecommerce COMICS - Harvey Sanabria</h1>
+    <div class="filtros" role="region" aria-label="Filtrar por categoría">
+      <label for="categoria">Filtrar por categoría:</label>
+      <select id="categoria" name="categoria" aria-label="Filtrar por categoría">
+        <option value="todos">Todos</option>
+        <option value="Marvel">Marvel</option>
+        <option value="DC">DC</option>
+        <option value="Otros">Otros</option>
+      </select>
+    </div>
+    <p>Explora los mejores cómics del universo Marvel y más 🌌</p>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="productos" aria-live="polite" aria-busy="false"></section>
+
+    <section class="carrito" aria-label="Carrito de compras">
+      <h2>🛒 Carrito</h2>
+      <p><strong>Productos en carrito: <span id="cantidad-carrito">0</span></strong></p>
+      <ul id="lista-carrito"></ul>
+
+      <div class="totales">
+        <p>Subtotal: <strong id="subtotal-text">$0,00</strong></p>
+        <p>Descuento: <strong id="descuento-text">$0,00</strong></p>
+        <p>Impuestos: <strong id="impuestos-text">$0,00</strong></p>
+        <p class="total">Total: <strong id="total-text">$0,00</strong></p>
+      </div>
+
+      <div class="acciones">
+        <button id="btn-vaciar" class="vaciar" type="button">🧼 Vaciar</button>
+        <button id="btn-finalizar" class="finalizar" type="button">✅ Finalizar</button>
+      </div>
+
+      <div class="pago">
+        <h3>💳 Método de pago</h3>
+        <div id="paypal-button-container" style="margin-top:10px; display:none;"></div>
+        <p class="hint">⚠️ Para pruebas: usa PayPal sandbox (Client ID: "sb").</p>
+      </div>
+    </section>
+
+    <div id="hints-vacios" class="hint" style="display:none"></div>
+  </main>
+
+  <!-- SDK PayPal -->
+  <script src="https://www.paypal.com/sdk/js?client-id=sb&currency=COP&components=buttons,funding-eligibility"></script>
+
+  <script>
+    const MONEDA = 'COP';
+    const LOCALE = 'es-CO';
+    const TAX_RATE = 0.00;
+    const DESCUENTO = 0.00;
+
+    const productos = [
+      {id:1,nombre:"EL ASOMBROSO HOMBRE ARAÑA",precio:25000,categoria:"Marvel",img:"https://images.cdn3.buscalibre.com/fit-in/360x360/3c/47/3c47671432bb3b1a9824fff69e56a0cd.jpg"},
+      {id:2,nombre:"X-MEN",precio:18000,categoria:"Marvel",img:"https://i5.walmartimages.com/seo/Marvel-Comics-The-X-Men-Awesome-Wall-Poster-22-375-x-34_919f7759-2366-49ed-ac60-c560b38b5f6d.d21963a198faf49f0ba31943e8e09b97.jpeg"},
+      {id:3,nombre:"HULK",precio:30000,categoria:"Marvel",img:"https://images.cdn2.buscalibre.com/fit-in/360x360/6e/d8/6ed87fbf66a0cd3dd34ea898454b1bb7.jpg"},
+      {id:4,nombre:"THOR",precio:18000,categoria:"Marvel",img:"https://images.cdn2.buscalibre.com/fit-in/360x360/f6/96/f696044691accd8ebee3bd368375f5a0.jpg"},
+      {id:5,nombre:"IRON MAN",precio:22000,categoria:"Marvel",img:"https://images.cdn2.buscalibre.com/fit-in/360x360/b0/2b/b02b8436ec7bb1e24d5fc49a2c1539cf.jpg"}
+    ];
+
+    let carrito = new Map();
+    const el = {
+      contProds: document.getElementById('productos'),
+      lista: document.getElementById('lista-carrito'),
+      subtotal: document.getElementById('subtotal-text'),
+      impuestos: document.getElementById('impuestos-text'),
+      descuento: document.getElementById('descuento-text'),
+      total: document.getElementById('total-text'),
+      cantidad: document.getElementById('cantidad-carrito'),
+      select: document.getElementById('categoria'),
+      btnVaciar: document.getElementById('btn-vaciar'),
+      btnFinal: document.getElementById('btn-finalizar'),
+      paypal: document.getElementById('paypal-button-container'),
+      hints: document.getElementById('hints-vacios')
+    };
+
+    const money = new Intl.NumberFormat(LOCALE,{style:'currency',currency:MONEDA});
+
+    function renderProductos(lista){
+      el.contProds.innerHTML='';
+      if(!lista.length){
+        el.hints.style.display='block';
+        el.hints.innerHTML='👋 Aún no hay productos.';
+        return;
+      }
+      el.hints.style.display='none';
+      lista.forEach(p=>{
+        const card=document.createElement('article');
+        card.className='producto';
+        card.innerHTML=`
+          <img src="${p.img}" alt="${p.nombre}">
+          <h3>${p.nombre}</h3>
+          <p>Precio: <strong>${money.format(p.precio)}</strong></p>
+          <button class="button" data-add="${p.id}">Agregar al carrito</button>
+        `;
+        el.contProds.appendChild(card);
+      });
+    }
+
+    function filtrar(){
+      const val=el.select.value;
+      const data=val==='todos'?productos:productos.filter(p=>p.categoria===val);
+      renderProductos(data);
+      localStorage.setItem('filtro_categoria',val);
+    }
+
+    function persist(){localStorage.setItem('carrito',JSON.stringify(Array.from(carrito.entries())));}
+    function load(){const d=localStorage.getItem('carrito');if(d)carrito=new Map(JSON.parse(d));}
+    function totales(){
+      const subtotal=[...carrito.values()].reduce((a,i)=>a+i.precio*i.cantidad,0);
+      const desc=Math.min(DESCUENTO,subtotal);
+      const base=subtotal-desc;
+      const impuestos=base*TAX_RATE;
+      const total=base+impuestos;
+      const cantidad=[...carrito.values()].reduce((a,i)=>a+i.cantidad,0);
+      return {subtotal,descuento:desc,impuestos,total,cantidad};
+    }
+
+    function pintarCarrito(){
+      el.lista.innerHTML='';
+      carrito.forEach(it=>{
+        const li=document.createElement('li');
+        li.innerHTML=`
+          <span>${it.nombre} — ${money.format(it.precio)} x ${it.cantidad}</span>
+          <div class="qty">
+            <button data-dec="${it.id}">−</button>
+            <span>${it.cantidad}</span>
+            <button data-inc="${it.id}">+</button>
+            <button class="remove" data-del="${it.id}">❌</button>
+          </div>`;
+        el.lista.appendChild(li);
+      });
+      const {subtotal,descuento,impuestos,total,cantidad}=totales();
+      el.subtotal.textContent=money.format(subtotal);
+      el.descuento.textContent=money.format(descuento);
+      el.impuestos.textContent=money.format(impuestos);
+      el.total.textContent=money.format(total);
+      el.cantidad.textContent=cantidad;
+      el.paypal.style.display=total>0?'block':'none';
+      renderPayPal(total);
+    }
+
+    function add(id){const p=productos.find(x=>x.id===id);if(!p)return;const it=carrito.get(id);if(it)it.cantidad++;else carrito.set(id,{...p,cantidad:1});persist();pintarCarrito();}
+    function dec(id){const it=carrito.get(id);if(!it)return;it.cantidad--;if(it.cantidad<=0)carrito.delete(id);persist();pintarCarrito();}
+    function del(id){carrito.delete(id);persist();pintarCarrito();}
+
+    let paypalRenderedTotal=null;
+    function renderPayPal(total){
+      if(!window.paypal)return;
+      if(total<=0){paypalRenderedTotal=null;el.paypal.innerHTML='';return;}
+      if(paypalRenderedTotal===total&&el.paypal.childElementCount>0)return;
+      paypalRenderedTotal=total;
+      el.paypal.innerHTML='';
+      paypal.Buttons({
+        style:{layout:'vertical'},
+        createOrder:(data,actions)=>actions.order.create({
+          purchase_units:[{amount:{value:total.toFixed(2),currency_code:MONEDA}}]
+        }),
+        onApprove:(data,actions)=>actions.order.capture().then(d=>{
+          alert(`¡Gracias ${d?.payer?.name?.given_name||'cliente'}! Pago aprobado.`);
+          carrito.clear();persist();pintarCarrito();
+        }),
+        onError:(err)=>{console.error(err);alert('Error en el pago.');}
+      }).render('#paypal-button-container');
+    }
+
+    document.addEventListener('click',e=>{
+      const a=e.target.closest('[data-add]');if(a)add(+a.dataset.add);
+      const i=e.target.closest('[data-inc]');if(i)add(+i.dataset.inc);
+      const d=e.target.closest('[data-dec]');if(d)dec(+d.dataset.dec);
+      const r=e.target.closest('[data-del]');if(r)del(+r.dataset.del);
+    });
+    el.select.addEventListener('change',filtrar);
+    el.btnVaciar.addEventListener('click',()=>{if(confirm('¿Vaciar carrito?')){carrito.clear();persist();pintarCarrito();}});
+    el.btnFinal.addEventListener('click',()=>{if(carrito.size===0)return alert('Carrito vacío.');alert('Compra finalizada. ¡Gracias!');carrito.clear();persist();pintarCarrito();});
+
+    (function init(){
+      const f=localStorage.getItem('filtro_categoria');if(f)el.select.value=f;
+      renderProductos(productos);
+      load();
+      pintarCarrito();
+    })();
+  </script>
+</body>
+</html>
